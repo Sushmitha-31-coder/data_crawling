@@ -36,7 +36,7 @@ class EdsbyProductsSpider(scrapy.Spider):
         site_code = site_config.SITE_CODE
         category_table = site_config.CATEGORY_TABLE
         archive_table = site_config.ARCHIVE_TABLE"""
-        site_id = 1159
+        site_id = 1340
         site = get_site_config(site_id)
         site_code = site["site_code"]
         category_table = site["category_table"]
@@ -137,7 +137,9 @@ class EdsbyProductsSpider(scrapy.Spider):
         category_table = response.meta["category_table"]
         print("########################################page")
 
-        product_count=''
+        product_count=response.xpath('.//span[@class="heading_count__1LJ_R"]/text()').get()
+        if product_count:
+            product_count=product_count.replace(' товаров', '')
 
         reps_data=response.xpath('.//div[@class="adult-wrapper_adult__yIhdE vertical_product__hiLyN"]')
         for url_data in reps_data:
@@ -258,6 +260,10 @@ class EdsbyProductsSpider(scrapy.Spider):
         images=response.xpath('.//div[@class="slick-slide"]//img/@src').getall()
         multiimage_url=' | '.join(images)
         print(multiimage_url)
+
+        mrp_price=response.xpath('.//span[@class="price_old__pv_2y"]/text()').get()
+        if mrp_price:
+            mrp_price=mrp_price.replace('ƃ','').strip()
 
         script_data=response.xpath( """.//script[@type="application/ld+json" and contains(text(), '"@type":"Product"')]/text()""").get()
         # print(script_data)

@@ -13,19 +13,19 @@ class AmzproductsSpider(scrapy.Spider):
     allowed_domains = ["www.amazon.com", ]
     domain = "https://www.amazon.com"
 
-    custom_settings = {
-        'TWISTED_REACTOR': 'twisted.internet.asyncioreactor.AsyncioSelectorReactor',
-        'DOWNLOAD_HANDLERS': {
-            'http': 'scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler',
-            'https': 'scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler',
-        },
-        'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0',
-        'ROBOTSTXT_OBEY': False,
-        'PLAYWRIGHT_FALLBACK': False,
-        # one request at a time -> one category is fully finished before the next starts
-        'CONCURRENT_REQUESTS': 1,
-        'CONCURRENT_REQUESTS_PER_DOMAIN': 1,
-    }
+    # custom_settings = {
+    #     'TWISTED_REACTOR': 'twisted.internet.asyncioreactor.AsyncioSelectorReactor',
+    #     'DOWNLOAD_HANDLERS': {
+    #         'http': 'scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler',
+    #         'https': 'scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler',
+    #     },
+    #     'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0',
+    #     'ROBOTSTXT_OBEY': False,
+    #     'PLAYWRIGHT_FALLBACK': False,
+    #     # one request at a time -> one category is fully finished before the next starts
+    #     'CONCURRENT_REQUESTS': 1,
+    #     'CONCURRENT_REQUESTS_PER_DOMAIN': 1,
+    # }
 
     custom_settings = {
         "DOWNLOAD_DELAY": 1,
@@ -180,12 +180,12 @@ class AmzproductsSpider(scrapy.Spider):
         """A page failed: close the browser page, skip the rest of this category
         (it is NOT marked as downloaded) and move on to the next one."""
         print("REQUEST FAILED:", failure.request.url, repr(failure.value), flush=True)
-        page = failure.request.meta.get("playwright_page")
-        if page:
-            try:
-                await page.close()
-            except Exception:
-                pass
+        # page = failure.request.meta.get("playwright_page")
+        # if page:
+        #     try:
+        #         await page.close()
+        #     except Exception:
+        #         pass
         req = self.next_category()
         if req:
             yield req
@@ -206,7 +206,7 @@ class AmzproductsSpider(scrapy.Spider):
         site_code = meta["site_code"]
         usdequal = meta["usdequal"]
         category_table = meta["category_table"]
-        page = meta.get("playwright_page")
+        # page = meta.get("playwright_page")
 
         # keep the count read on the first page of the category
         product_count = meta.get("product_count")
@@ -295,8 +295,8 @@ class AmzproductsSpider(scrapy.Spider):
 
             yield item
 
-        if page:
-            await page.close()
+        # if page:
+        #     await page.close()s
 
         # ---------------- pagination of the SAME category ----------------
         next_page = response.xpath('.//span[@class="s-pagination-strip"]//a[starts-with(@aria-label,"Go to next page")]/@href').get()

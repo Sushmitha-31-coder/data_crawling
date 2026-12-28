@@ -6,7 +6,7 @@ import chompjs
 import sys
 import pyodbc
 import re
-from scrapy_playwright.page import PageMethod
+# from scrapy_playwright.page import PageMethod
 
 from ..database import site_config
 from ..database.db import get_connection
@@ -29,15 +29,16 @@ class AmzitproductsSpider(scrapy.Spider):
     }
 
     custom_settings = {
-        'TWISTED_REACTOR': 'twisted.internet.asyncioreactor.AsyncioSelectorReactor',
-        'DOWNLOAD_HANDLERS': {
-            'http': 'scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler',
-            'https': 'scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler',
+        "DOWNLOAD_DELAY": 0.1,
+        "CONCURRENT_REQUESTS": 1,
+        "COOKIES_ENABLED": True,
+
+        # "USER_AGENT": headers["user-agent"],
+        "FEED_EXPORT_ENCODING": "utf-8",
+        "ZYTE_API_KEY": "4aedf7271b094e2eba18ba9c2ab87eda",
+        "DOWNLOADER_MIDDLEWARES": {
+            "model.middlewares.ModelDownloaderMiddleware": 543,
         },
-        'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0',
-        'ROBOTSTXT_OBEY': False,
-        'PLAYWRIGHT_FALLBACK': False,
-         'DOWNLOAD_DELAY': 3,  
     }
 
     async def start(self):
@@ -121,8 +122,8 @@ class AmzitproductsSpider(scrapy.Spider):
                     url=category_url, 
                     headers=self.headers, 
                     meta={
-                        "playwright": True,
-                        "playwright_include_page": True,
+                        # "playwright": True,
+                        # "playwright_include_page": True,
 
                         "cat_id": cat_id,
                         "category_name": category_name,
@@ -144,7 +145,7 @@ class AmzitproductsSpider(scrapy.Spider):
   
 
                
-    async def parse(self, response):
+    def parse(self, response):
         print("\n======================================")
         print("CURRENT PAGE:", response.url)
         print("STATUS:", response.status)
@@ -159,7 +160,7 @@ class AmzitproductsSpider(scrapy.Spider):
         site_code = meta["site_code"]
         usdequal = meta["usdequal"]
         category_table = meta["category_table"]
-        page = meta.get("playwright_page")
+        # page = meta.get("playwright_page")
 
         # keep the count read on the first page of the category
         product_count = meta.get("product_count")
@@ -278,8 +279,8 @@ class AmzitproductsSpider(scrapy.Spider):
             try:
                 yield response.follow(url=next_page_url, headers=self.headers, 
                 meta={
-                "playwright": True,
-                "playwright_include_page": True,
+                # "playwright": True,
+                # "playwright_include_page": True,
                 "cat_id": cat_id,
                 "category_name": category_name,
                 "category_url": category_url,
@@ -347,8 +348,8 @@ class AmzitproductsSpider(scrapy.Spider):
             cursor.close()
             connection.close()
 
-        if page:
-            await page.close()    
+        # if page:
+        #     await page.close()    
 
     # async def product_parse(self, response):
     #     print(response.url)
@@ -503,6 +504,6 @@ class AmzitproductsSpider(scrapy.Spider):
 
     #     yield item 
 
-        if page:
-            await page.close()  
+        # if page:
+        #     await page.close()  
         

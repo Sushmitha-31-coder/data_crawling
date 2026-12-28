@@ -18,6 +18,12 @@ class CfkeProductsSpider(scrapy.Spider):
     start_urls = ["https://www.carrefour.ke"]
     domain="https://www.carrefour.ke"
 
+    custom_settings = {
+        "DOWNLOAD_DELAY": 1,
+        "CONCURRENT_REQUESTS": 1,
+        "COOKIES_ENABLED": True,
+    }
+
     headers={'accept':'application/json',
         'accept-language':'en-US,en;q=0.9',
         'access-control-allow-credentials':'true',
@@ -181,7 +187,7 @@ class CfkeProductsSpider(scrapy.Spider):
         print("########################################page")
 
         product_count=''
-        reps_data=response.xpath('.//div[@class="flex w-full flex-col pl-xs md:pl-lg"]//a')
+        reps_data=response.xpath('.//div[contains(@class,"relative flex flex-col gap-xs group mr-xs rounded-lg")]//a')
         # print(reps_data)
         for prd_url_data in reps_data:
             # print(prd_url_data.extract())
@@ -297,44 +303,40 @@ class CfkeProductsSpider(scrapy.Spider):
         category_table = response.meta["category_table"]
         print("########################################page")
 
-        raw_stream_data = response.xpath('.//script[contains(text(), "dangerouslySetInnerHTML")][3]/text()').get()#.replace('\\','')
-        if isinstance(raw_stream_data, bytes):
-            clean_string = raw_stream_data.decode('utf-8')
-        else:
-            clean_string = raw_stream_data
-        js_array_string = clean_string.replace('self.__next_f.push(', '').rstrip(')')
-        outer_array = chompjs.parse_js_object(js_array_string)
-        raw_payload_block = outer_array[1]
-        inner_js_content = raw_payload_block.split(':', 1)[1]
-        final_data = chompjs.parse_js_object(inner_js_content)
-        # print(final_data)
-        print('------------------------------------------------------------------------------')
-        target_list = final_data[1][3]['children'][3]['children']
-        prd_data = target_list[2][3]['additionalAttributes']
-        # print(additional_attributes)
-        pdpResponse=target_list[2][3]['pdpResponse']
-        # print('-----------------aaaaaaaaaaaaaaa----------------------')
-        # print(pdpResponse)
-        # prd_data=component_props['additionalAttributes']
-        # print(prd_data)
-        product_id=prd_data['productId']
+        text = ""
+        for script in response.xpath('//script[starts-with(text(), "self.__next_f.push(")]/text()').getall():
+            data = json.loads(script[script.find("(") + 1:script.rfind(")")])
+            if len(data) > 1 and isinstance(data[1], str):
+                text += data[1]
+
+        decoder = json.JSONDecoder()
+        prd_data, pdpResponse = {}, []
+        for match in re.finditer(r'"(additionalAttributes|pdpResponse)":(?=[\[{])', text):
+            value = decoder.raw_decode(text, match.end())[0]
+            if match.group(1) == "pdpResponse":
+                pdpResponse = value
+            elif "productId" in value:
+                prd_data = value
+
+        if not prd_data:
+            self.logger.warning("Product data not found: %s", response.url)
+            return
+
+        product_id = prd_data['productId']
         print(product_id)
-        title=prd_data['productTitle']
+        title = prd_data['productTitle']
         print(title)
-        img_url=prd_data['image']
+        img_url = prd_data['image']
         print(img_url)
-        price=prd_data['price']
+        price = prd_data['price']
         print(price)
-        stock_data=prd_data['availableQuantity']
+        stock_data = prd_data['availableQuantity']
         print(stock_data)
-        if stock_data == 0:
-            stock='in stock'
+        if stock_data > 0:
+            is_available = 1
         else:
-            stock='out of stock'
-        mrp_price=prd_data['analytics']['unitPrice']
-        # brand=prd_data['productType']
-        # print(unitprice)
-        # print(brand)
+            is_available = 2
+        mrp_price = prd_data['analytics']['unitPrice']
 
         multiple_urls = ""
         description = ""
@@ -345,71 +347,69 @@ class CfkeProductsSpider(scrapy.Spider):
         for component in pdpResponse:
             uid = component.get("uid")
             dto = component.get("componentDTO", {})
-            
+
             if uid == "BrandStockDetails":
                 brand_details = dto.get("brandStockDetails", {})
                 brand = brand_details.get("brandName", "")
 
-            # 1. Fetch multiple_urls and join them into a single string with | separator
+            # 1. Fetch multiple_urls and join them with | separator
             elif uid == "ProductImageGallery":
                 media_list = dto.get("media", [])
                 url_list = [item["url"] for item in media_list if "url" in item]
                 multiple_urls = "|".join(url_list)
-                
-            # 2. Fetch description
-            elif uid == "Highlights":
-                description = dto.get("componentDescription", "")
-                
-            # 3. Fetch ingredients
+
+            # 2. Fetch ingredients and description
             elif uid == "Accordion":
                 accordion_data = dto.get("accordion", {})
                 ingredient_node = accordion_data.get("ingredient", {})
                 ingredients = ingredient_node.get("ingredientText", "")
-                
-            # 4. Fetch product size
+                description = accordion_data.get("description", {}).get("description", "")
+
+            # 3. Fetch product size
             elif uid == "QuickGlanceSummary":
                 prod_info = dto.get("productInformation", {})
                 size = prod_info.get("Pack Size", "")
 
-            
-
-        # Display all extracted items inline
         print("URLs:", multiple_urls)
-        
         print("Ingredients:", ingredients)
         print("Size:", size)
 
         if description == "":
-            description=prd_data['seoAttributes']['metaDescription']
-        
+            description = prd_data['seoAttributes']['metaDescription']
+
         print("Description:", description)
-        product_url=response.url
+        product_url = response.url
         print('brand', brand)
+
+        ProductCodeName = "SKU"
+        ProductCodevalue = product_id
 
         item = ProductItem()
 
         item["title"] = title
         item["price"] = price
+        item["was_price"] = mrp_price
         item["link"] = product_url
         item["img"] = img_url
         item["sku"] = product_id
-        item['brand']= brand
-        item['rating']= ''
+        item["ProductCodeName"] = ProductCodeName
+        item["ProductCodevalue"] = ProductCodevalue
+        item["is_available"] = is_available
+        item['brand'] = brand
+        item['rating'] = ''
         item['product_rating'] = ''
         item['product_total_ratings'] = ''
-        item['description']= description
-        item['ingredients']=ingredients
-        item['multiimage_url']=multiple_urls
-        item['qty']= size
-        item["cat_id"] = response.meta["cat_id"]
-        item["category_name"] = response.meta["category_name"]
-        item["category_url"] = response.meta["category_url"]
-        item["currentversion"] = response.meta["currentversion"]
-        item["site_id"] = response.meta["site_id"]
-        item["site_code"] = response.meta["site_code"]
-        item["usdequal"] = response.meta["usdequal"]
-        item["category_table"] = response.meta["category_table"]
-        # item['unitprice']= unitprice
-        
+        item['description'] = description
+        item['ingredients'] = ingredients
+        item['multiimage_url'] = multiple_urls
+        item['qty'] = size
+        item["cat_id"] = cat_id
+        item["category_name"] = category_name
+        item["category_url"] = category_url
+        item["currentversion"] = currentversion
+        item["site_id"] = site_id
+        item["site_code"] = site_code
+        item["usdequal"] = usdequal
+        item["category_table"] = category_table
 
-        yield item 
+        yield item
